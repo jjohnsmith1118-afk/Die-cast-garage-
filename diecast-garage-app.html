@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>1:64 Diecast Garage & Store-Aisle Duplicate Checker</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-alt: #283548;
+    --accent: #f97316;
+    --accent-hover: #ea580c;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --border: #334155;
+    --green: #22c55e;
+    --red: #ef4444;
+    --gold: #eab308;
+    --purple: #a855f7;
+    --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 14px; max-width: 780px; margin: 0 auto; padding-bottom: 60px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
+  h1 span { color: var(--accent); }
+  .badge-pro { background: var(--accent); color: #fff; font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; text-transform: uppercase; }
+
+  /* Stats Bar */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 8px; text-align: center; }
+  .stat-val { font-size: 1.15rem; font-weight: 800; color: var(--text); }
+  .stat-val.profit { color: var(--green); }
+  .stat-val.loss { color: var(--red); }
+  .stat-lbl { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; margin-top: 2px; letter-spacing: 0.04em; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tab-btn { flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 11px 8px; border-radius: 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: 0.15s; }
+  .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* Panels */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Aisle Checker */
+  .aisle-box { background: var(--card); border: 2px solid var(--accent); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .aisle-title { font-size: 0.85rem; font-weight: 700; color: var(--accent); text-transform: uppercase; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .search-input { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 13px 14px; border-radius: 10px; font-size: 1rem; outline: none; }
+  .search-input:focus { border-color: var(--accent); }
+  .status-banner { margin-top: 10px; padding: 12px; border-radius: 10px; font-weight: 700; font-size: 0.92rem; text-align: center; }
+  .status-safe { background: rgba(34, 197, 94, 0.15); border: 1px solid var(--green); color: #86efac; }
+  .status-dup { background: rgba(239, 68, 68, 0.18); border: 1px solid var(--red); color: #fca5a5; }
+  .status-idle { background: var(--card-alt); color: var(--muted); font-weight: 500; }
+
+  /* Form */
+  .form-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group.full { grid-column: span 2; }
+  label { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+  input, select { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px; font-size: 0.92rem; outline: none; }
+  input:focus, select:focus { border-color: var(--accent); }
+  .btn-primary { width: 100%; background: var(--accent); color: #fff; border: none; padding: 12px; border-radius: 10px; font-size: 0.95rem; font-weight: 800; cursor: pointer; margin-top: 10px; }
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  /* Filters & Toolbar */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; justify-content: space-between; }
+  .filter-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+  .pill { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+  .pill.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .action-btns { display: flex; gap: 6px; }
+  .btn-sm { background: var(--card-alt); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+
+  /* Car Cards */
+  .car-list { display: flex; flex-direction: column; gap: 8px; }
+  .car-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .car-main { flex: 1; }
+  .car-title { font-weight: 700; font-size: 0.98rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .car-meta { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+  .tag { font-size: 0.65rem; font-weight: 800; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; }
+  .tag-Mainline { background: #334155; color: #e2e8f0; }
+  .tag-TH { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+  .tag-STH { background: rgba(234, 179, 8, 0.2); color: #facc15; border: 1px solid #eab308; }
+  .tag-Chase { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid #a855f7; }
+  .tag-Premium { background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid #3b82f6; }
+  .tag-RLC { background: rgba(249, 115, 22, 0.2); color: #fdba74; border: 1px solid #f97316; }
+
+  .car-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .car-vals { font-size: 0.82rem; font-weight: 700; }
+  .qty-ctrl { display: flex; align-items: center; gap: 6px; }
+  .qty-btn { background: var(--card-alt); border: 1px solid var(--border); color: var(--text); width: 24px; height: 24px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+  .del-btn { background: transparent; border: none; color: var(--red); font-size: 0.75rem; cursor: pointer; margin-left: 4px; }
+
+  .empty-state { text-align: center; padding: 30px 15px; color: var(--muted); font-size: 0.88rem; background: var(--card); border-radius: 10px; border: 1px dashed var(--border); }
+
+  /* Print Styles */
+  @media print {
+    body { background: #fff; color: #000; padding: 0; max-width: 100%; }
+    .tabs, .aisle-box, #panel-add, .toolbar, .qty-btn, .del-btn, .badge-pro { display: none !important; }
+    .panel { display: block !important; }
+    .stat-box, .car-item { background: #fff; border: 1px solid #ccc; color: #000; break-inside: avoid; }
+    .stat-val, .car-title { color: #000 !important; }
+    .car-meta, .stat-lbl { color: #444 !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>1:64 <span>DIECAST</span> GARAGE</h1>
+  <span class="badge-pro">Aisle Checker Pro</span>
+</header>
+
+<div class="stats-grid">
+  <div class="stat-box">
+    <div class="stat-val" id="stat-cars">0</div>
+    <div class="stat-lbl">Total Cars</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="stat-cost">$0</div>
+    <div class="stat-lbl">Total Cost</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="stat-val">$0</div>
+    <div class="stat-lbl">Est. Value</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val profit" id="stat-net">+$0</div>
+    <div class="stat-lbl">Net Gain</div>
+  </div>
+</div>
+
+<!-- Instant Store-Aisle Duplicate Checker -->
+<div class="aisle-box">
+  <div class="aisle-title">
+    <span>Store-Aisle Duplicate Checker</span>
+    <span id="match-count"></span>
+  </div>
+  <input type="text" id="aisle-search" class="search-input" placeholder="Type casting, year, or color on peg (e.g. Skyline, 787B, Gulf)..." oninput="runAisleCheck()">
+  <div id="aisle-status" class="status-banner status-idle">Start typing a model name in the store aisle to check if you already own it.</div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tab-garage" onclick="switchTab('garage')">My Garage (<span id="tab-count">0</span>)</button>
+  <button class="tab-btn" id="tab-add" onclick="switchTab('add')">+ Log New Car</button>
+</div>
+
+<!-- Garage Panel -->
+<div id="panel-garage" class="panel active">
+  <div class="toolbar">
+    <div class="filter-pills" id="filter-pills">
+      <button class="pill active" onclick="setFilter('ALL', this)">All</button>
+      <button class="pill" onclick="setFilter('STH', this)">STH</button>
+      <button class="pill" onclick="setFilter('TH', this)">TH</button>
+      <button class="pill" onclick="setFilter('Chase', this)">Chase</button>
+      <button class="pill" onclick="setFilter('Premium', this)">Premium</button>
+      <button class="pill" onclick="setFilter('RLC', this)">RLC</button>
+    </div>
+    <div class="action-btns">
+      <button class="btn-sm" onclick="exportCSV()">Export CSV</button>
+      <button class="btn-sm" onclick="window.print()">Print Sheet</button>
+    </div>
+  </div>
+  <div id="car-list" class="car-list"></div>
+</div>
+
+<!-- Add Car Panel -->
+<div id="panel-add" class="panel">
+  <div class="form-card">
+    <div class="form-grid">
+      <div class="form-group full">
+        <label>Casting / Model Name *</label>
+        <input type="text" id="f-name" placeholder="e.g. Nissan Skyline GT-R (BNR34)">
+      </div>
+      <div class="form-group">
+        <label>Brand</label>
+        <select id="f-brand">
+          <option value="Hot Wheels">Hot Wheels</option>
+          <option value="Matchbox">Matchbox</option>
+          <option value="M2 Machines">M2 Machines</option>
+          <option value="Auto World">Auto World</option>
+          <option value="Johnny Lightning">Johnny Lightning</option>
+          <option value="Mini GT">Mini GT</option>
+          <option value="Kaido House">Kaido House</option>
+          <option value="Greenlight">Greenlight</option>
+          <option value="Other 1:64">Other 1:64</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Rarity / Tier Tag</label>
+        <select id="f-tag">
+          <option value="Mainline">Mainline</option>
+          <option value="TH">Treasure Hunt (TH)</option>
+          <option value="STH">Super Treasure Hunt (STH)</option>
+          <option value="Chase">Chase / 0/5</option>
+          <option value="Premium">Premium / Car Culture</option>
+          <option value="RLC">RLC / Exclusive</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Color / Livery</label>
+        <input type="text" id="f-color" placeholder="e.g. Spectraflame Blue">
+      </div>
+      <div class="form-group">
+        <label>Year / Case Code</label>
+        <input type="text" id="f-year" placeholder="e.g. 2026 C Case">
+      </div>
+      <div class="form-group">
+        <label>Paid Price ($)</label>
+        <input type="number" id="f-cost" step="0.01" value="1.25">
+      </div>
+      <div class="form-group">
+        <label>Est. Value ($)</label>
+        <input type="number" id="f-val" step="0.01" value="1.25">
+      </div>
+      <div class="form-group">
+        <label>Quantity Owned</label>
+        <input type="number" id="f-qty" min="1" value="1">
+      </div>
+      <div class="form-group">
+        <label>Condition</label>
+        <select id="f-cond">
+          <option value="Carded">Carded (Mint)</option>
+          <option value="Loose">Loose / Open</option>
+          <option value="Protector">In Clamshell Protector</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="addCar()">Save to My Garage</button>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'diecast_garage_v1';
+  let activeFilter = 'ALL';
+
+  const sampleData = [
+    { id: 1, name: "Mazda 787B", brand: "Hot Wheels", tag: "STH", color: "Spectraflame Orange", year: "2024 H Case", cost: 1.25, val: 65.00, qty: 1, cond: "Protector" },
+    { id: 2, name: "'83 Chevy Silverado", brand: "Hot Wheels", tag: "Mainline", color: "Gulf Blue", year: "2025 B Case", cost: 1.25, val: 4.00, qty: 2, cond: "Carded" },
+    { id: 3, name: "Porsche 911 GT3 RS", brand: "Hot Wheels", tag: "Chase", color: "Black 0/5", year: "2025 Race Day", cost: 6.49, val: 95.00, qty: 1, cond: "Protector" }
+  ];
+
+  function loadGarage() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleData));
+      return sampleData;
+    }
+    try { return JSON.parse(raw); } catch { return []; }
+  }
+
+  function saveGarage(list) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    render();
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    document.getElementById('panel-' + tab).classList.add('active');
+  }
+
+  function setFilter(tag, btn) {
+    activeFilter = tag;
+    document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  }
+
+  function addCar() {
+    const name = document.getElementById('f-name').value.trim();
+    if (!name) { alert('Please enter a casting or model name.'); return; }
+    const car = {
+      id: Date.now(),
+      name,
+      brand: document.getElementById('f-brand').value,
+      tag: document.getElementById('f-tag').value,
+      color: document.getElementById('f-color').value.trim() || 'Standard',
+      year: document.getElementById('f-year').value.trim() || 'N/A',
+      cost: parseFloat(document.getElementById('f-cost').value) || 0,
+      val: parseFloat(document.getElementById('f-val').value) || 0,
+      qty: parseInt(document.getElementById('f-qty').value) || 1,
+      cond: document.getElementById('f-cond').value
+    };
+    const list = loadGarage();
+    list.unshift(car);
+    saveGarage(list);
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-color').value = '';
+    document.getElementById('f-year').value = '';
+    switchTab('garage');
+  }
+
+  function updateQty(id, delta) {
+    const list = loadGarage();
+    const item = list.find(c => c.id === id);
+    if (!item) return;
+    item.qty += delta;
+    if (item.qty <= 0) {
+      if (confirm('Remove ' + item.name + ' from garage?')) {
+        saveGarage(list.filter(c => c.id !== id));
+      } else {
+        item.qty = 1;
+        saveGarage(list);
+      }
+    } else {
+      saveGarage(list);
+    }
+  }
+
+  function deleteCar(id) {
+    if (!confirm('Delete this car from your garage?')) return;
+    const list = loadGarage().filter(c => c.id !== id);
+    saveGarage(list);
+  }
+
+  function runAisleCheck() {
+    const q = document.getElementById('aisle-search').value.trim().toLowerCase();
+    const banner = document.getElementById('aisle-status');
+    const countEl = document.getElementById('match-count');
+    const list = loadGarage();
+
+    if (!q) {
+      banner.className = 'status-banner status-idle';
+      banner.textContent = 'Start typing a model name in the store aisle to check if you already own it.';
+      countEl.textContent = '';
+      render();
+      return;
+    }
+
+    const matches = list.filter(c =>
+      c.name.toLowerCase().includes(q) ||
+      c.color.toLowerCase().includes(q) ||
+      c.brand.toLowerCase().includes(q) ||
+      c.year.toLowerCase().includes(q)
+    );
+
+    const totalOwned = matches.reduce((sum, c) => sum + c.qty, 0);
+    countEl.textContent = matches.length + ' match(es)';
+
+    if (matches.length > 0) {
+      banner.className = 'status-banner status-dup';
+      banner.innerHTML = 'DUPLICATE ALERT: You own ' + totalOwned + ' matching car(s)! Check list below.';
+    } else {
+      banner.className = 'status-banner status-safe';
+      banner.innerHTML = 'NOT IN GARAGE: Safe to buy! Zero matches found.';
+    }
+    render(matches);
+  }
+
+  function render(overrideList = null) {
+    const fullList = loadGarage();
+    const query = document.getElementById('aisle-search').value.trim();
+
+    let totalCars = 0, totalCost = 0, totalVal = 0;
+    fullList.forEach(c => {
+      totalCars += c.qty;
+      totalCost += c.cost * c.qty;
+      totalVal += c.val * c.qty;
+    });
+
+    const net = totalVal - totalCost;
+    document.getElementById('stat-cars').textContent = totalCars;
+    document.getElementById('tab-count').textContent = totalCars;
+    document.getElementById('stat-cost').textContent = '$' + totalCost.toFixed(0);
+    document.getElementById('stat-val').textContent = '$' + totalVal.toFixed(0);
+    const netEl = document.getElementById('stat-net');
+    netEl.textContent = (net >= 0 ? '+$' : '-$') + Math.abs(net).toFixed(0);
+    netEl.className = 'stat-val ' + (net >= 0 ? 'profit' : 'loss');
+
+    let displayList = overrideList !== null ? overrideList : fullList;
+    if (activeFilter !== 'ALL') {
+      displayList = displayList.filter(c => c.tag === activeFilter);
+    }
+
+    const container = document.getElementById('car-list');
+    if (displayList.length === 0) {
+      container.innerHTML = '<div class="empty-state">' + (query ? 'No matching cars in your garage for "' + escapeHtml(query) + '".' : 'No cars in this view yet. Tap "+ Log New Car" to add one!') + '</div>';
+      return;
+    }
+
+    container.innerHTML = displayList.map(c => `
+      <div class="car-item">
+        <div class="car-main">
+          <div class="car-title">
+            <span>${escapeHtml(c.name)}</span>
+            <span class="tag tag-${c.tag}">${c.tag}</span>
+          </div>
+          <div class="car-meta">${escapeHtml(c.brand)} • ${escapeHtml(c.color)} • ${escapeHtml(c.year)} • ${escapeHtml(c.cond)}</div>
+        </div>
+        <div class="car-right">
+          <div class="car-vals">Paid $${(c.cost * c.qty).toFixed(2)} | Val $${(c.val * c.qty).toFixed(2)}</div>
+          <div class="qty-ctrl">
+            <button class="qty-btn" onclick="updateQty(${c.id}, -1)">-</button>
+            <span style="font-size:0.85rem;font-weight:700;">x${c.qty}</span>
+            <button class="qty-btn" onclick="updateQty(${c.id}, 1)">+</button>
+            <button class="del-btn" onclick="deleteCar(${c.id})">✕</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function exportCSV() {
+    const list = loadGarage();
+    const headers = ['Name','Brand','Rarity','Color','Year_Case','Paid_Each','Value_Each','Quantity','Condition'];
+    const rows = list.map(c => [c.name, c.brand, c.tag, c.color, c.year, c.cost, c.val, c.qty, c.cond].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '1-64-diecast-garage-inventory.csv';
+    a.click();
+  }
+
+  render();
+</script>
+</body>
+</html>
